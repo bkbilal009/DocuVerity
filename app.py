@@ -392,6 +392,29 @@ def ask(question, sources, model, api_key):
 
 
 # ---------------------------------------------------------------- interface
+STYLE = """<style>
+.block-container {max-width: 860px; padding-top: 3.5rem;}
+.hero {text-align: center; margin-bottom: 1.8rem;}
+.hero h1 {font-size: 2.6rem; margin: 0; padding: 0;}
+.hero p {opacity: .7; font-size: 1.05rem; margin-top: .4rem;}
+.steps {display: flex; flex-wrap: wrap; gap: .8rem; margin-bottom: 1.2rem;}
+.step {flex: 1 1 200px; padding: 1.1rem; border-radius: 14px;
+       border: 1px solid rgba(128,128,128,.28); background: rgba(128,128,128,.08);}
+.step span {display: inline-block; width: 1.9rem; height: 1.9rem; line-height: 1.9rem;
+       text-align: center; border-radius: 50%; background: rgba(128,128,128,.28); font-weight: 700;}
+.step b {display: block; margin: .6rem 0 .2rem;}
+.step small {opacity: .7;}
+.stButton button {border-radius: 12px; border: 1px solid rgba(128,128,128,.4); min-height: 2.8rem;}
+.stButton button:hover {border-color: rgba(128,128,128,.9); background: rgba(128,128,128,.12); color: inherit;}
+</style>"""
+
+STEPS = """<div class="steps">
+<div class="step"><span>1</span><b>Upload your files</b><small>Use the sidebar. PDF, Word, text or Markdown.</small></div>
+<div class="step"><span>2</span><b>Ask a question</b><small>Type it in plain words in the box below.</small></div>
+<div class="step"><span>3</span><b>Check the source</b><small>Each answer shows the exact text and where it is.</small></div>
+</div>"""
+
+
 def show_answer(message):
     st.markdown(message["answer"].replace("![", "["))  # never load remote images
     for s in message["sources"]:
@@ -406,33 +429,34 @@ def show_answer(message):
                 st.code(s["text"], language=None, wrap_lines=True)
 
 
+def pick_question(text):
+    st.session_state.pending = text
+
+
 def main():
-    st.set_page_config(page_title="Knowledge Assistant", page_icon="📚", layout="centered")
-    st.markdown(
-        """<style>
-        .block-container {max-width: 820px; padding-top: 3rem;}
-        .stButton button {border: 1px solid #9ca3af; border-radius: 6px;}
-        .stButton button:hover {border-color: #4b5563; color: inherit;}
-        </style>""",
-        unsafe_allow_html=True,
-    )
+    st.set_page_config(page_title="DocuVerity", page_icon="📚", layout="centered",
+                       initial_sidebar_state="expanded")
+    st.markdown(STYLE, unsafe_allow_html=True)
     st.session_state.setdefault("messages", [])
     st.session_state.setdefault("chunks", [])
 
     with st.sidebar:
-        st.subheader("Documents")
-        files = st.file_uploader("Upload PDF, DOCX, TXT or MD", type=["pdf", "docx", "txt", "md"],
+        st.markdown("## 📚 DocuVerity")
+        st.markdown("#### 1. Add documents")
+        files = st.file_uploader("Drop files here", type=["pdf", "docx", "txt", "md"],
                                  accept_multiple_files=True)
     build_library(files or [])
     chunks = st.session_state.chunks
+    docs = sorted({c["file"] for c in chunks})
 
     with st.sidebar:
         for error in st.session_state.get("errors", []):
             st.warning(error)
+        if chunks:
+            st.success(f"{len(docs)} document(s) ready")
 
-        st.subheader("Search in")
-        docs = sorted({c["file"] for c in chunks})
-        doc = st.selectbox("Document", ["All documents"] + docs)
+        st.markdown("#### 2. Choose where to search")
+        doc = st.selectbox("Document", ["All documents"] + docs, disabled=not chunks)
         paths = set()
         for c in chunks:
             if doc == "All documents" or c["file"] == doc:
@@ -440,30 +464,46 @@ def main():
                     paths.add(c["section"])
                 if section_path(c) != "Not specified":
                     paths.add(section_path(c))
-        section = st.selectbox("Section or heading", ["All sections"] + sorted(paths))
+        section = st.selectbox("Section or heading", ["All sections"] + sorted(paths),
+                               disabled=not chunks)
 
-        st.subheader("Model")
         api_key = get_api_key()
         if not api_key:
-            api_key = st.text_input("Groq API key", type="password")
-        models = FALLBACK_MODELS
-        if api_key:
-            try:
-                models = list_models(api_key) or FALLBACK_MODELS
-            except Exception:
-                st.warning("Could not load the model list. Check your API key.")
-        model = st.selectbox("Groq model", models)
-        top_k = st.number_input("Passages to read per question", 2, 8, 5)
+            api_key = st.text_input("🔑 Groq API key", type="password")
 
-        if st.button("Clear chat", use_container_width=True):
-            st.session_state.messages = []
+        with st.expander("⚙️ Settings"):
+            models = FALLBACK_MODELS
+            if api_key:
+                try:
+                    models = list_models(api_key) or FALLBACK_MODELS
+                except Exception:
+                    st.warning("Could not load the model list. Check your API key.")
+            model = st.selectbox("AI model", models)
+            top_k = st.number_input("Passages to read per question", 2, 8, 5)
 
-    st.title("Knowledge Assistant")
-    if chunks:
-        st.caption(f"{len(docs)} document(s), {len(chunks)} passages ready. "
-                   "Answers come only from your uploads.")
-    else:
-        st.info("Upload documents in the sidebar to start asking questions.")
+        if st.session_state.messages:
+            st.button("🗑️ Clear chat", on_click=st.session_state.messages.clear,
+                      use_container_width=True)
+
+    st.markdown('<div class="hero"><h1>📚 DocuVerity</h1>'
+                "<p>Ask your documents. Get answers with proof.</p></div>",
+                unsafe_allow_html=True)
+
+    if not chunks:
+        st.markdown(STEPS, unsafe_allow_html=True)
+        st.info("👈 Start by uploading a document in the sidebar. "
+                "On a phone, tap the arrow at the top left.")
+    elif not st.session_state.messages:
+        st.markdown("##### Try one of these, or type your own question")
+        topics = list(dict.fromkeys(
+            c["section"] for c in chunks
+            if c["section"] != "Not specified" and (doc == "All documents" or c["file"] == doc)
+        ))[:4]
+        examples = [f"What does it say about {t}?" for t in topics] or ["What are the main points?"]
+        columns = st.columns(2)
+        for i, example in enumerate(examples):
+            columns[i % 2].button(example, key=f"example{i}", on_click=pick_question,
+                                  args=(example,), use_container_width=True)
 
     for message in st.session_state.messages:
         with st.chat_message("user"):
@@ -471,8 +511,10 @@ def main():
         with st.chat_message("assistant"):
             show_answer(message)
 
-    question = st.chat_input("Ask a question about your documents", disabled=not chunks)
-    if not question:
+    typed = st.chat_input("Ask a question about your documents" if chunks
+                          else "Upload a document first", disabled=not chunks)
+    question = st.session_state.pop("pending", None) or typed
+    if not question or not chunks:
         return
     if not api_key:
         st.error("Add your Groq API key in the sidebar or in Streamlit secrets.")
