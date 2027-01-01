@@ -393,19 +393,46 @@ def ask(question, sources, model, api_key):
 
 # ---------------------------------------------------------------- interface
 STYLE = """<style>
-.block-container {max-width: 860px; padding-top: 3.5rem;}
+.block-container {max-width: 880px; padding-top: 3.5rem;}
+[data-testid="stAppViewContainer"] {background-image:
+  radial-gradient(circle at 15% 0%, rgba(99,102,241,.20), transparent 40%),
+  radial-gradient(circle at 90% 10%, rgba(20,184,166,.18), transparent 40%);}
+[data-testid="stSidebar"] {border-right: 1px solid rgba(99,102,241,.35);}
 .hero {text-align: center; margin-bottom: 1.8rem;}
-.hero h1 {font-size: 2.6rem; margin: 0; padding: 0;}
-.hero p {opacity: .7; font-size: 1.05rem; margin-top: .4rem;}
-.steps {display: flex; flex-wrap: wrap; gap: .8rem; margin-bottom: 1.2rem;}
-.step {flex: 1 1 200px; padding: 1.1rem; border-radius: 14px;
-       border: 1px solid rgba(128,128,128,.28); background: rgba(128,128,128,.08);}
-.step span {display: inline-block; width: 1.9rem; height: 1.9rem; line-height: 1.9rem;
-       text-align: center; border-radius: 50%; background: rgba(128,128,128,.28); font-weight: 700;}
-.step b {display: block; margin: .6rem 0 .2rem;}
-.step small {opacity: .7;}
-.stButton button {border-radius: 12px; border: 1px solid rgba(128,128,128,.4); min-height: 2.8rem;}
-.stButton button:hover {border-color: rgba(128,128,128,.9); background: rgba(128,128,128,.12); color: inherit;}
+.hero h1 {font-size: 3.3rem; font-weight: 800; margin: 0; padding: 0;
+  background: linear-gradient(90deg, #6366f1, #14b8a6, #ec4899, #6366f1); background-size: 300% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: flow 6s linear infinite;}
+.hero p {opacity: .75; font-size: 1.1rem; margin: .3rem 0 .8rem;}
+.badge {display: inline-block; padding: .35rem 1rem; border-radius: 99px; font-size: .9rem;
+  border: 1px solid rgba(128,128,128,.35); background: rgba(128,128,128,.1);}
+.dot {display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .5rem;
+  background: #f59e0b; animation: blink 1.4s ease-in-out infinite;}
+.dot.on {background: #22c55e;}
+.steps {display: flex; flex-wrap: wrap; gap: .9rem; margin-bottom: 1.2rem;}
+.step {flex: 1 1 200px; padding: 1.2rem; border-radius: 18px; text-align: center;
+  border: 1px solid rgba(99,102,241,.4); background: rgba(128,128,128,.08);
+  transition: transform .2s, box-shadow .2s; animation: glow 3s ease-in-out infinite;}
+.step:nth-child(2) {animation-delay: 1s;}
+.step:nth-child(3) {animation-delay: 2s;}
+.step:hover {transform: translateY(-6px);}
+.step span {display: inline-block; width: 2.4rem; height: 2.4rem; line-height: 2.4rem;
+  border-radius: 50%; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #6366f1, #14b8a6);}
+.step b {display: block; margin: .6rem 0 .2rem; font-size: 1.05rem;}
+.step small {opacity: .75;}
+.stButton button {border-radius: 14px; border: 1px solid rgba(99,102,241,.5); min-height: 3rem;
+  transition: transform .2s, box-shadow .2s;}
+.stButton button:hover {transform: translateY(-3px); border-color: #6366f1; color: inherit;
+  box-shadow: 0 6px 20px rgba(99,102,241,.35);}
+[data-testid="stFileUploaderDropzone"] {border: 2px dashed rgba(99,102,241,.6); border-radius: 16px;}
+[data-testid="stChatInput"] {border-radius: 18px; animation: glow 3s ease-in-out infinite;}
+[data-testid="stChatMessage"] {border-radius: 16px; border: 1px solid rgba(128,128,128,.22);
+  background: rgba(128,128,128,.07);}
+@keyframes flow {to {background-position: 300% 0;}}
+@keyframes blink {50% {opacity: .2;}}
+@keyframes glow {50% {box-shadow: 0 0 22px rgba(99,102,241,.4);}}
+@media (prefers-reduced-motion: reduce) {* {animation: none !important; transition: none !important;}}
 </style>"""
 
 STEPS = """<div class="steps">
@@ -485,8 +512,11 @@ def main():
             st.button("🗑️ Clear chat", on_click=st.session_state.messages.clear,
                       use_container_width=True)
 
+    status = ("<span class='dot on'></span>Ready. Ask your question" if chunks
+              else "<span class='dot'></span>Waiting for your documents")
     st.markdown('<div class="hero"><h1>📚 DocuVerity</h1>'
-                "<p>Ask your documents. Get answers with proof.</p></div>",
+                "<p>Ask your documents. Get answers with proof.</p>"
+                f'<div class="badge">{status}</div></div>',
                 unsafe_allow_html=True)
 
     if not chunks:
